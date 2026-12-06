@@ -73,7 +73,7 @@ void fc_npc_update(FcGame *game, float dt)
 
         if (!npc->active || npc->health <= 0) continue;
 
-        if (npc->attack_timer > 0.0f) npc->attack_time -= dt;
+        if (npc->attack_timer > 0.0f) npc->attack_timer -= dt;
         if (npc->patrol_timer > 0.0f) npc->patrol_timer -= dt;
         if (npc->hit_timer > 0.0f) npc->hit_timer -= dt;
 
@@ -83,7 +83,7 @@ void fc_npc_update(FcGame *game, float dt)
                 npc->patrol_timer = 2.0f;
             }
             move_npc(game, npc, cosf(npc->facing), sinf(npc->facing),
-                    FC_NPC_WALK_SPED * 0.35f, dt);
+                    FC_NPC_WALK_SPEED * 0.35f, dt);
             continue;
         }
 

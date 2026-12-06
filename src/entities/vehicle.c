@@ -52,7 +52,7 @@ void fc_vehicle_update(FcGame *game, const FcInput *input, float dt)
     }
 
     car->speed = clampf(car->speed, -FC_VEHICLE_REVERSE_SPEED,
-                        FC_VEHICLE_MAX_SPED);
+                        FC_VEHICLE_MAX_SPEED);
 
     turn_scale = 0.22f + (fabs(car->speed) / FC_VEHICLE_MAX_SPEED) * 1.65f;
     if (car->speed < -1.0f) turn_scale = -turn_scale;

@@ -58,7 +58,7 @@ void fc_combat_update(FcGame *game, float dt)
     if (game == NULL || dt <= 0.0f) return;
 
     if (game->fire_cooldown > 0.0f) {
-        game->fire_coolddown -= dt;
+        game->fire_cooldown -= dt;
         if (game->fire_cooldown < 0.0f) game->fire_cooldown = 0.0f;
     }
     if (game->player_damage_cooldown > 0.0f) {
