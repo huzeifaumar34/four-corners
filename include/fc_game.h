@@ -21,7 +21,7 @@ extern "C" {
 
 typedef enum FcTileType {
     FC_TILE_GRASS = 0, FC_TILE_ROAD, FC_TILE_SIDEWALK,
-    FC_TILE_BUILDING, FC_TILE_PLAZA
+    FC_TILE_BUILDING, FC_TILE_PLAZA, FC_TILE_TREE
 } FcTileType;
 
 typedef enum FcNpcState {
@@ -53,7 +53,9 @@ typedef struct FcVehicle {
 typedef struct FcNpc {
     float x, y, vx, vy, facing;
     float attack_timer, patrol_timer, hit_timer;
+    float detour_timer, detour_angle;
     int health, faction, state, hostile, active;
+    int variant;
 } FcNpc;
 
 typedef struct FcProjectile {
@@ -79,6 +81,8 @@ void fc_game_update(FcGame *game, const FcInput *input, float dt);
 void fc_world_init(FcGame *game);
 int fc_world_tile_at(const FcGame *game, int tile_x, int tile_y);
 int fc_world_is_solid(const FcGame *game, float x, float y, float radius);
+int fc_world_find_free(const FcGame *game, float *x, float *y, float radius);
+unsigned int fc_hash2(int x, int y);
 void fc_player_update(FcGame *game, const FcInput *input, float dt);
 int fc_player_try_enter_vehicle(FcGame *game);
 int fc_player_exit_vehicle(FcGame *game);

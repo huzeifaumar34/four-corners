@@ -10,6 +10,7 @@ A fixed-camera 2.5D action prototype for **PSP**, written in C99 with PSPSDK. Th
 | M1 — World and player | Implemented | 128×128 procedural tile city, isometric camera projection, camera smoothing, analog/D-pad movement and tile collision |
 | M2 — Vehicles | Implemented | Vehicle pool, enter/exit interaction, acceleration, reverse, steering, braking and world collision |
 | M3 — NPCs and combat | Implemented | Fixed NPC/projectile pools, patrol/chase AI, hostile detection, projectile hit logic, health and hit feedback |
+| M3.5 — Visual and polish pass | Implemented | Batched renderer (one GPU draw call per frame), animated characters per faction, 3D cars, apartment blocks and gabled houses with windows/doors/roofs, trees, road markings, translucent buildings when they hide the player, HUD, defeat screen with restart, screen-aligned controls, roadkill, NPC sidestepping around walls |
 
 M4 and later are intentionally not part of this implementation: mission scripting, dialogue, territory control, wanted level, economy, save/load and campaign missions remain future work.
 
@@ -17,10 +18,13 @@ M4 and later are intentionally not part of this implementation: mission scriptin
 
 | Control | On foot | In vehicle |
 |---|---|---|
-| Analog stick / D-pad | Move | Steer and accelerate/reverse |
+| Analog stick / D-pad | Move (screen-aligned: up is up the screen) | Steer and accelerate/reverse |
 | Triangle | Enter nearest vehicle | Exit vehicle |
 | Cross | Fire | — |
 | Square | — | Brake |
+| Start | Restart after the defeat screen | Restart after the defeat screen |
+
+Driving over hostile gang members at speed takes them out. NPCs can shoot you in a vehicle too.
 
 The current scene is a systems test district, not a campaign mission. It starts with a player, one vehicle, several ambient NPCs and a small hostile group. Combat uses simple non-graphic arcade projectiles and hit feedback.
 
@@ -48,10 +52,14 @@ make host-test
 Expected output:
 
 ```text
-Four Corners host tests: 4/4 passed
+Four Corners host tests: 10/10 passed
 ```
 
-The host target deliberately excludes PSP-specific entry-point and GU-renderer files.
+The host target deliberately excludes the PSP entry point and the GU submission file (`render_psp.c`). The frame geometry itself (`src/gfx/draw_*.c`) is portable C and is covered by the tests, including a vertex-budget sweep over the whole map.
+
+### Look without a PSP
+
+`make preview` software-rasterises the exact triangle list the PSP submits and writes `build/preview_N.ppm`; `python3 tools/ppm2png.py build/preview_*.ppm` turns them into PNGs.
 
 ## Repository layout
 
@@ -60,15 +68,17 @@ four-corners/
 ├── .github/workflows/build.yml
 ├── include/
 │   ├── fc_game.h
+│   ├── fc_draw.h
 │   └── fc_renderer.h
 ├── src/
 │   ├── main.c
 │   ├── core/       # game loop state and camera
-│   ├── gfx/        # PSP GU renderer
+│   ├── gfx/        # portable draw-list builder + PSP GU submission
 │   ├── world/      # procedural tilemap and collision
 │   └── entities/   # player, vehicles, NPCs and projectiles
 ├── tests/
 │   └── test_game.c
+├── tools/          # host preview rasteriser and PPM-to-PNG converter
 ├── Makefile
 ├── PROJECT.md
 └── STORY.md

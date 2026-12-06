@@ -1,7 +1,20 @@
 #include "fc_game.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
+
+unsigned int fc_hash2(int x, int y)
+{
+    unsigned int h = (unsigned int)x * 374761393u + (unsigned int)y * 668265263u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return h ^ (h >> 16);
+}
+
+static int tile_is_solid(int tile)
+{
+    return tile == FC_TILE_BUILDING || tile == FC_TILE_TREE;
+}
 
 static int is_building_lot(int local_x, int local_y)
 {
@@ -40,6 +53,9 @@ void fc_world_init(FcGame *game)
                 tile = FC_TILE_BUILDING;
             } else if (((x / 16) + (y / 16)) % 5 == 0) {
                 tile = FC_TILE_PLAZA;
+            } else if (fc_hash2(x, y) % 7u == 0u &&
+                       (abs(x - 64) > 5 || abs(y - 64) > 5)) {
+                tile = FC_TILE_TREE;
             }
 
             game->tiles[y][x] = tile;
@@ -69,8 +85,40 @@ int fc_world_is_solid(const FcGame *game, float x, float y, float radius)
 
     for (ty = top; ty <= bottom; ++ty) {
         for (tx = left; tx <= right; ++tx) {
-            if (fc_world_tile_at(game, tx, ty) == FC_TILE_BUILDING) {
+            if (tile_is_solid(fc_world_tile_at(game, tx, ty))) {
                 return 1;
+            }
+        }
+    }
+
+    return 0;
+}
+
+int fc_world_find_free(const FcGame *game, float *x, float *y, float radius)
+{
+    int ring;
+    int dx;
+    int dy;
+
+    if (game == NULL || x == NULL || y == NULL) {
+        return 0;
+    }
+
+    for (ring = 0; ring <= 12; ++ring) {
+        for (dy = -ring; dy <= ring; ++dy) {
+            for (dx = -ring; dx <= ring; ++dx) {
+                float px;
+                float py;
+
+                if (abs(dx) != ring && abs(dy) != ring) continue;
+
+                px = *x + (float)dx * 16.0f;
+                py = *y + (float)dy * 16.0f;
+                if (!fc_world_is_solid(game, px, py, radius)) {
+                    *x = px;
+                    *y = py;
+                    return 1;
+                }
             }
         }
     }

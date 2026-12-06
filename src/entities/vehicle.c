@@ -6,6 +6,7 @@
 #define FC_VEHICLE_MAX_SPEED     250.0f
 #define FC_VEHICLE_REVERSE_SPEED 105.0f
 #define FC_VEHICLE_COLLIDER      13.0f
+#define FC_VEHICLE_ROADKILL_SPEED 70.0f
 
 static float clampf(float value, float minimum, float maximum)
 {
@@ -71,6 +72,24 @@ void fc_vehicle_update(FcGame *game, const FcInput *input, float dt)
         car->y = next_y;
     } else {
         car->speed *= -0.22f;
+    }
+
+    /* Running over hostile gang members at speed takes them out. */
+    if (fabsf(car->speed) > FC_VEHICLE_ROADKILL_SPEED) {
+        int i;
+        for (i = 0; i < FC_MAX_NPCS; ++i) {
+            FcNpc *npc = &game->npcs[i];
+            const float dx = npc->x - car->x;
+            const float dy = npc->y - car->y;
+
+            if (!npc->active || !npc->hostile || npc->health <= 0) continue;
+            if (dx * dx + dy * dy <= 24.0f * 24.0f) {
+                npc->health = 0;
+                npc->active = 0;
+                ++game->defeated_npcs;
+                car->speed *= 0.9f;
+            }
+        }
     }
 
     game->player.x = car->x;

@@ -35,10 +35,13 @@ static void setup_callbacks(void)
     if (thread_id >= 0) sceKernelStartThread(thread_id, 0, NULL);
 }
 
+static int g_start_pressed = 0;
+
 static float clamp_axis(float value)
 {
     if (value > 1.0f) return 1.0f;
     if (value < -1.0f) return -1.0f;
+    if (value > -0.12f && value < 0.12f) return 0.0f; /* stick dead zone */
     return value;
 }
 
@@ -51,6 +54,7 @@ static FcInput read_input(unsigned int *previous_buttons)
     sceCtrlReadBufferPositive(&pad, 1);
     pressed = pad.Buttons & ~(*previous_buttons);
     *previous_buttons = pad.Buttons;
+    g_start_pressed = (pressed & PSP_CTRL_START) != 0;
 
     input.move_x = clamp_axis(((float)pad.Lx - 128.0f) / 127.0f);
     input.move_y = clamp_axis((128.0f - (float)pad.Ly) / 127.0f);
@@ -84,10 +88,14 @@ int main(void)
     sceRtcGetCurrentTick(&previous_tick);
     tick_resolution = sceRtcGetTickResolution();
 
-    while (g_running && game.player.health > 0) {
+    while (g_running) {
         float frame_dt;
         int updates = 0;
         input = read_input(&previous_buttons);
+        if (game.player.health <= 0 && g_start_pressed) {
+            fc_game_init(&game); /* restart after GAME OVER */
+            accumulator = 0.0f;
+        }
         sceRtcGetCurrentTick(&now_tick);
         frame_dt = (float)(now_tick - previous_tick) /
                    (float)(tick_resolution == 0 ? 1 : tick_resolution);

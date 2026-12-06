@@ -25,8 +25,14 @@ void fc_player_update(FcGame *game, const FcInput *input, float dt)
         return;
     }
 
-    dx = clamp_axis(input->move_x);
-    dy = -clamp_axis(input->move_y);
+    /* Stick directions are screen-aligned: the isometric view looks along
+     * the world diagonal, so "up" is world (-x, -y) and "right" is (+x, -y). */
+    {
+        const float stick_x = clamp_axis(input->move_x);
+        const float stick_y = clamp_axis(input->move_y);
+        dx = (stick_x - stick_y) * 0.70710678f;
+        dy = (-stick_x - stick_y) * 0.70710678f;
+    }
     length = sqrtf(dx * dx + dy * dy);
 
     if (length > 1.0f) {

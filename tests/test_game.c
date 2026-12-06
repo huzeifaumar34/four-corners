@@ -1,3 +1,4 @@
+#include "fc_draw.h"
 #include "fc_game.h"
 
 #include <assert.h>
@@ -30,9 +31,43 @@ static void test_world_and_player(void)
 
     memset(&input, 0, sizeof(input));
     input.move_x = 1.0f;
-    run_frames(&game, input, 60);
-    assert(game.player.x > start_x + 80.0f);
+    run_frames(&game, input, 30);
+    assert(game.player.x > start_x + 35.0f);
     assert(fabsf(game.camera.x - game.player.x) < 35.0f);
+}
+
+/* The camera looks along the world diagonal, so stick directions must be
+ * screen-aligned: up moves the sprite up the screen, right moves it right. */
+static void test_controls_are_screen_aligned(void)
+{
+    FcGame game;
+    FcInput input;
+    float x0;
+    float y0;
+    float screen_dx;
+    float screen_dy;
+
+    fc_game_init(&game);
+    x0 = game.player.x;
+    y0 = game.player.y;
+    memset(&input, 0, sizeof(input));
+    input.move_y = 1.0f; /* stick up */
+    run_frames(&game, input, 30);
+    screen_dx = (game.player.x - x0) - (game.player.y - y0);
+    screen_dy = (game.player.x - x0) + (game.player.y - y0);
+    assert(fabsf(screen_dx) < 1.0f);
+    assert(screen_dy < -30.0f);
+
+    fc_game_init(&game);
+    x0 = game.player.x;
+    y0 = game.player.y;
+    memset(&input, 0, sizeof(input));
+    input.move_x = 1.0f; /* stick right */
+    run_frames(&game, input, 30);
+    screen_dx = (game.player.x - x0) - (game.player.y - y0);
+    screen_dy = (game.player.x - x0) + (game.player.y - y0);
+    assert(screen_dx > 50.0f);
+    assert(fabsf(screen_dy) < 1.0f);
 }
 
 static void test_vehicle_system(void)
@@ -113,12 +148,180 @@ static void test_projectile_combat(void)
     assert(game.npcs[0].active == 0);
 }
 
+/* Regression: some NPCs used to spawn inside buildings and stay stuck. */
+static void test_spawns_are_free(void)
+{
+    FcGame game;
+    int i;
+    int tree_tiles = 0;
+    int x;
+    int y;
+
+    fc_game_init(&game);
+    for (i = 0; i < FC_MAX_NPCS; ++i) {
+        if (game.npcs[i].active) {
+            assert(!fc_world_is_solid(&game, game.npcs[i].x, game.npcs[i].y,
+                                      9.0f));
+        }
+    }
+    for (i = 0; i < FC_MAX_VEHICLES; ++i) {
+        if (game.vehicles[i].active) {
+            assert(!fc_world_is_solid(&game, game.vehicles[i].x,
+                                      game.vehicles[i].y, 13.0f));
+        }
+    }
+
+    for (y = 0; y < FC_WORLD_HEIGHT; ++y) {
+        for (x = 0; x < FC_WORLD_WIDTH; ++x) {
+            if (fc_world_tile_at(&game, x, y) == FC_TILE_TREE) {
+                ++tree_tiles;
+                assert(fc_world_is_solid(&game, ((float)x + 0.5f) * FC_TILE_SIZE,
+                                         ((float)y + 0.5f) * FC_TILE_SIZE,
+                                         4.0f));
+                assert(x < 59 || x > 69 || y < 59 || y > 69);
+            }
+        }
+    }
+    assert(tree_tiles > 50);
+}
+
+static void test_hostile_npcs_hit_player_in_vehicle(void)
+{
+    FcGame game;
+    FcInput input;
+    const int before_health = FC_PLAYER_MAX_HEALTH;
+
+    fc_game_init(&game);
+    memset(&input, 0, sizeof(input));
+    input.interact = 1;
+    fc_game_update(&game, &input, FC_FIXED_DT);
+    assert(game.active_vehicle == 0);
+
+    game.projectiles[0].active = 1;
+    game.projectiles[0].owner = 1;
+    game.projectiles[0].x = game.player.x;
+    game.projectiles[0].y = game.player.y;
+    game.projectiles[0].vx = 10.0f;
+    game.projectiles[0].vy = 0.0f;
+    game.projectiles[0].lifetime = 1.0f;
+
+    memset(&input, 0, sizeof(input));
+    run_frames(&game, input, 3);
+    assert(game.player.health < before_health);
+}
+
+static void test_roadkill(void)
+{
+    FcGame game;
+    FcInput input;
+    FcNpc *npc;
+
+    fc_game_init(&game);
+    memset(&input, 0, sizeof(input));
+    input.interact = 1;
+    fc_game_update(&game, &input, FC_FIXED_DT);
+    assert(game.active_vehicle == 0);
+
+    game.vehicles[0].angle = 0.0f;
+    game.vehicles[0].speed = 170.0f;
+    npc = &game.npcs[0];
+    npc->x = game.vehicles[0].x + 40.0f;
+    npc->y = game.vehicles[0].y;
+    npc->attack_timer = 10.0f;
+
+    memset(&input, 0, sizeof(input));
+    input.move_y = 1.0f;
+    run_frames(&game, input, 20);
+    assert(npc->active == 0);
+    assert(game.defeated_npcs >= 1);
+}
+
+static void test_game_over_freezes_world(void)
+{
+    FcGame game;
+    float npc_x;
+    float time_before;
+
+    fc_game_init(&game);
+    game.player.health = 0;
+    npc_x = game.npcs[0].x;
+    time_before = game.elapsed_time;
+    run_frames(&game, (FcInput){0}, 30);
+    assert(game.npcs[0].x == npc_x);
+    assert(game.elapsed_time > time_before); /* HUD blink keeps running */
+}
+
+static FcVertex g_vertices[FC_DRAW_MAX_VERTICES];
+
+static void check_draw_list(const FcDrawList *list, int min_vertices)
+{
+    int i;
+    assert(!list->overflow);
+    assert(list->count >= min_vertices);
+    assert(list->count % 3 == 0);
+    for (i = 0; i < list->count; ++i) {
+        assert(isfinite(list->vertices[i].x));
+        assert(isfinite(list->vertices[i].y));
+    }
+}
+
+static void test_draw_list_budget(void)
+{
+    FcGame game;
+    FcDrawList list;
+    int max_count = 0;
+    int tx;
+    int ty;
+
+    list.vertices = g_vertices;
+    list.capacity = FC_DRAW_MAX_VERTICES;
+    list.count = 0;
+    list.overflow = 0;
+
+    fc_game_init(&game);
+    fc_draw_build(&game, &list);
+    check_draw_list(&list, 3000);
+
+    /* Sweep the camera over the whole map: the frame must always fit. */
+    for (ty = 4; ty < FC_WORLD_HEIGHT; ty += 6) {
+        for (tx = 4; tx < FC_WORLD_WIDTH; tx += 6) {
+            game.camera.x = ((float)tx + 0.5f) * FC_TILE_SIZE;
+            game.camera.y = ((float)ty + 0.5f) * FC_TILE_SIZE;
+            game.player.x = game.camera.x;
+            game.player.y = game.camera.y;
+            fc_draw_build(&game, &list);
+            check_draw_list(&list, 100);
+            if (list.count > max_count) max_count = list.count;
+        }
+    }
+    printf("  max vertices per frame: %d of %d\n", max_count,
+           FC_DRAW_MAX_VERTICES);
+    assert(max_count < (FC_DRAW_MAX_VERTICES * 3) / 4);
+
+    /* Game over screen and driving HUD also build cleanly. */
+    fc_game_init(&game);
+    game.player.health = 0;
+    fc_draw_build(&game, &list);
+    check_draw_list(&list, 3000);
+    fc_game_init(&game);
+    game.active_vehicle = 0;
+    game.vehicles[0].occupied = 1;
+    fc_draw_build(&game, &list);
+    check_draw_list(&list, 3000);
+}
+
 int main(void)
 {
     test_world_and_player();
+    test_controls_are_screen_aligned();
     test_vehicle_system();
     test_npc_ai();
     test_projectile_combat();
-    puts("Four Corners host tests: 4/4 passed");
+    test_spawns_are_free();
+    test_hostile_npcs_hit_player_in_vehicle();
+    test_roadkill();
+    test_game_over_freezes_world();
+    test_draw_list_budget();
+    puts("Four Corners host tests: 10/10 passed");
     return 0;
 }

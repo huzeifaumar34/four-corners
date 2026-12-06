@@ -108,7 +108,7 @@ void fc_combat_update(FcGame *game, float dt)
                     break;
                 }
             }
-        } else if (projectile->owner == 1 && game->active_vehicle < 0 &&
+        } else if (projectile->owner == 1 &&
                    game->player_damage_cooldown <= 0.0f) {
             const float dx = game->player.x - projectile->x;
             const float dy = game->player.y - projectile->y;

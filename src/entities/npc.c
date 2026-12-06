@@ -9,17 +9,23 @@
 #define FC_NPC_ATTACK_RANGE     112.0f
 #define FC_NPC_PROJECTILE_SPEED 175.0f
 
-static void move_npc(FcGame *game, FcNpc *npc, float dx, float dy,
-                     float speed, float dt)
+/* Returns 1 when the NPC made well under the intended progress (blocked). */
+static int move_npc(FcGame *game, FcNpc *npc, float dx, float dy,
+                    float speed, float dt)
 {
     const float length = sqrtf(dx * dx + dy * dy);
+    const float start_x = npc->x;
+    const float start_y = npc->y;
     float next_x;
     float next_y;
+    float moved_x;
+    float moved_y;
+    float wanted;
 
     if (length < 0.001f) {
         npc->vx = 0.0f;
         npc->vy = 0.0f;
-        return;
+        return 0;
     }
 
     dx /= length;
@@ -41,6 +47,11 @@ static void move_npc(FcGame *game, FcNpc *npc, float dx, float dy,
     } else {
         npc->vy = 0.0f;
     }
+
+    moved_x = npc->x - start_x;
+    moved_y = npc->y - start_y;
+    wanted = speed * dt;
+    return (moved_x * moved_x + moved_y * moved_y) < (wanted * wanted * 0.25f);
 }
 
 static void npc_try_attack(FcGame *game, FcNpc *npc)
@@ -82,8 +93,11 @@ void fc_npc_update(FcGame *game, float dt)
                 npc->facing += 1.57079632679f;
                 npc->patrol_timer = 2.0f;
             }
-            move_npc(game, npc, cosf(npc->facing), sinf(npc->facing),
-                    FC_NPC_WALK_SPEED * 0.35f, dt);
+            if (move_npc(game, npc, cosf(npc->facing), sinf(npc->facing),
+                         FC_NPC_WALK_SPEED * 0.35f, dt)) {
+                npc->facing += 1.57079632679f;
+                npc->patrol_timer = 2.0f;
+            }
             continue;
         }
 
@@ -98,9 +112,17 @@ void fc_npc_update(FcGame *game, float dt)
         }
 
         if (npc->state == FC_NPC_CHASE) {
-            move_npc(game, npc, dx, dy, FC_NPC_CHASE_SPEED, dt);
-            if (distance <= FC_NPC_ATTACK_RANGE && npc->attack_timer <= 0.0f &&
-                game->active_vehicle < 0) {
+            if (npc->detour_timer > 0.0f) {
+                npc->detour_timer -= dt;
+                (void)move_npc(game, npc, cosf(npc->detour_angle),
+                               sinf(npc->detour_angle), FC_NPC_CHASE_SPEED, dt);
+            } else if (move_npc(game, npc, dx, dy, FC_NPC_CHASE_SPEED, dt) &&
+                       distance > FC_NPC_ATTACK_RANGE * 0.5f) {
+                /* Walls have no pathfinding yet: sidestep to slide around them. */
+                npc->detour_timer = 0.7f;
+                npc->detour_angle = atan2f(dy, dx) + ((i & 1) ? 1.35f : -1.35f);
+            }
+            if (distance <= FC_NPC_ATTACK_RANGE && npc->attack_timer <= 0.0f) {
                 npc_try_attack(game, npc);
             }
         } else {
@@ -108,8 +130,11 @@ void fc_npc_update(FcGame *game, float dt)
                 npc->facing += 1.57079632679f;
                 npc->patrol_timer = 2.25f;
             }
-            move_npc(game, npc, cosf(npc->facing), sinf(npc->facing),
-                     FC_NPC_WALK_SPEED, dt);
+            if (move_npc(game, npc, cosf(npc->facing), sinf(npc->facing),
+                         FC_NPC_WALK_SPEED, dt)) {
+                npc->facing += 1.57079632679f;
+                npc->patrol_timer = 2.25f;
+            }
         }
     }
 }
