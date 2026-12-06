@@ -1,0 +1,38 @@
+name: Four Corners CI
+
+on:
+  push:
+    branches: [main, "feature/**", "dev"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: Host simulation tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Compile and run host tests
+        run: make host-test
+
+  psp-build:
+    name: PSP EBOOT build
+    runs-on: ubuntu-latest
+    container: ghcr.io/pspdev/pspdev:latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build EBOOT.PBP
+        run: make clean && make
+      - name: Verify executable artifact
+        run: test -s EBOOT.PBP
+      - name: Upload EBOOT artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: four-corners-eboot
+          path: EBOOT.PBP
+          if-no-files-found: error

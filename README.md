@@ -1,77 +1,85 @@
 # Four Corners: Street Kings
 
-**PSP 2.5D action game prototype** built in C99 with PSPSDK, following `STORY.md` and `PROJECT.md`.
+A fixed-camera 2.5D action prototype for **PSP**, written in C99 with PSPSDK. The simulation is platform-independent and can be tested with a regular host C compiler; PSP input and rendering are kept in thin platform adapters.
 
-## Implemented milestones
+## Milestones in this branch
 
-| Milestone | Status | Included |
+| Milestone | Status | Implemented systems |
 |---|---|---|
-| M0 — Foundation | Implemented | PSP entry point, exit callback, GU renderer, GitHub Actions EBOOT build |
-| M1 — World and player | Implemented | 128×128 tile world, smooth top-down camera, collision, analog/D-pad movement |
-| M2 — Vehicles | Implemented | Enter/exit, arcade acceleration, reverse, steering, braking and world collision |
-| M3 — NPCs and combat | Implemented | Patrol/chase AI, hostile detection, fixed projectile pool, health and hit feedback |
+| M0 — Foundation | Implemented | PSPSDK entry point, exit callback, GU renderer, fixed-step loop, CI and EBOOT artifact |
+| M1 — World and player | Implemented | 128×128 procedural tile city, isometric camera projection, camera smoothing, analog/D-pad movement and tile collision |
+| M2 — Vehicles | Implemented | Vehicle pool, enter/exit interaction, acceleration, reverse, steering, braking and world collision |
+| M3 — NPCs and combat | Implemented | Fixed NPC/projectile pools, patrol/chase AI, hostile detection, projectile hit logic, health and hit feedback |
 
-M4+ systems (mission runner, dialogue, territory, wanted level, economy, saves and campaign content) remain pending.
+M4 and later are intentionally not part of this implementation: mission scripting, dialogue, territory control, wanted level, economy, save/load and campaign missions remain future work.
 
 ## Controls
 
-| Input | On foot | In vehicle |
+| Control | On foot | In vehicle |
 |---|---|---|
 | Analog stick / D-pad | Move | Steer and accelerate/reverse |
-| Triangle | Enter / exit nearest car | Exit car |
+| Triangle | Enter nearest vehicle | Exit vehicle |
 | Cross | Fire | — |
 | Square | — | Brake |
 
-The current scene is a playable systems prototype, not the first campaign mission. It starts in a Skid Row test district with one vehicle and a small group of ambient/hostile NPCs.
+The current scene is a systems test district, not a campaign mission. It starts with a player, one vehicle, several ambient NPCs and a small hostile group. Combat uses simple non-graphic arcade projectiles and hit feedback.
 
-## Build
+## Build and test
 
-Every push to `main` builds the PSP executable in the official `ghcr.io/pspdev/pspdev` container. Download the `four-corners-eboot` artifact and open `EBOOT.PBP` in PPSSPP Gold.
+### PSP build (PSPSDK)
 
-With PSPSDK installed locally:
+With PSPSDK installed and `psp-config` available on `PATH`:
 
 ```sh
 make clean
 make
 ```
 
-Run portable simulation tests with a regular C compiler:
+The output is `EBOOT.PBP`. GitHub Actions builds it inside `ghcr.io/pspdev/pspdev:latest` and publishes it as the `four-corners-eboot` workflow artifact.
+
+### Host simulation tests
+
+A standard C99 compiler is enough to compile and run the engine tests:
 
 ```sh
 make host-test
 ```
 
-Expected output: `Four Corners host tests: 4/4 passed`.
+Expected output:
 
-## Layout
+```text
+Four Corners host tests: 4/4 passed
+```
+
+The host target deliberately excludes PSP-specific entry-point and GU-renderer files.
+
+## Repository layout
 
 ```text
 four-corners/
 ├── .github/workflows/build.yml
-├── Makefile
-├── PROJECT.md
-├── STORY.md
-├── README.md
-├── assets/                 # PSP XMB icon and splash image
-├── include/fc_game.h
+├── include/
+│   ├── fc_game.h
+│   └── fc_renderer.h
 ├── src/
 │   ├── main.c
-│   ├── core/               # simulation and PSP input adapter
-│   ├── gfx/                # GU renderer
-│   ├── world/              # procedural tile world and collision
-│   └── entities/           # player, vehicle, NPC and projectile systems
-└── tests/                  # host-side simulation tests
+│   ├── core/       # game loop state and camera
+│   ├── gfx/        # PSP GU renderer
+│   ├── world/      # procedural tilemap and collision
+│   └── entities/   # player, vehicles, NPCs and projectiles
+├── tests/
+│   └── test_game.c
+├── Makefile
+├── PROJECT.md
+└── STORY.md
 ```
 
-## Technical notes
+## Technical constraints
 
-- Fixed 1/60 s simulation step.
-- 128×128 grid with 32 px tiles (16 KiB tile storage).
-- Fixed-size entity pools; no dynamic allocation in gameplay updates.
-- Visible tile region is rendered around the camera; no streaming/chunk allocator yet.
-- Untextured GU geometry keeps the prototype independent of external art assets.
-- PSP-specific input/rendering are isolated from the host-testable simulation.
+- Fixed 1/60-second simulation step.
+- Fixed-size pools; no dynamic allocation in gameplay updates.
+- 128×128 tile world with 32-pixel logical tiles.
+- PSP-specific rendering and input are isolated from host-testable simulation code.
+- No mission runner, dialogue, economy, territory or save system is claimed as implemented.
 
-## Next
-
-M4 should add the data-driven mission runner, dialogue events, shared story state and Act 1 missions.
+See [PROJECT.md](PROJECT.md) for the engineering plan and [STORY.md](STORY.md) for the campaign narrative.
