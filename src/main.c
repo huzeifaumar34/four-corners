@@ -45,7 +45,10 @@ static float clamp_axis(float value)
     return value;
 }
 
-static FcInput read_input(unsigned int *previous_buttons)
+/* On foot: stick/D-pad move, Circle fires. In a vehicle: stick/D-pad steer
+ * (left/right only), Cross accelerates, Square brakes then reverses.
+ * Triangle enters and exits in both modes. */
+static FcInput read_input(unsigned int *previous_buttons, int in_vehicle)
 {
     SceCtrlData pad;
     FcInput input;
@@ -62,9 +65,13 @@ static FcInput read_input(unsigned int *previous_buttons)
     if (pad.Buttons & PSP_CTRL_RIGHT) input.move_x = 1.0f;
     if (pad.Buttons & PSP_CTRL_UP) input.move_y = 1.0f;
     if (pad.Buttons & PSP_CTRL_DOWN) input.move_y = -1.0f;
-    input.fire = (pad.Buttons & PSP_CTRL_CROSS) != 0;
     input.interact = (pressed & PSP_CTRL_TRIANGLE) != 0;
-    input.brake = (pad.Buttons & PSP_CTRL_SQUARE) != 0;
+    if (in_vehicle) {
+        input.move_y = (pad.Buttons & PSP_CTRL_CROSS) ? 1.0f : 0.0f;
+        input.brake = (pad.Buttons & PSP_CTRL_SQUARE) != 0;
+    } else {
+        input.fire = (pad.Buttons & PSP_CTRL_CIRCLE) != 0;
+    }
     return input;
 }
 
@@ -91,7 +98,7 @@ int main(void)
     while (g_running) {
         float frame_dt;
         int updates = 0;
-        input = read_input(&previous_buttons);
+        input = read_input(&previous_buttons, game.active_vehicle >= 0);
         if (game.player.health <= 0 && g_start_pressed) {
             fc_game_init(&game); /* restart after GAME OVER */
             accumulator = 0.0f;

@@ -18,10 +18,11 @@ M4 and later are intentionally not part of this implementation: mission scriptin
 
 | Control | On foot | In vehicle |
 |---|---|---|
-| Analog stick / D-pad | Move (screen-aligned: up is up the screen) | Steer and accelerate/reverse |
+| Analog stick / D-pad | Move (screen-aligned: up is up the screen) | Steer (left/right) |
 | Triangle | Enter nearest vehicle | Exit vehicle |
-| Cross | Fire | — |
-| Square | — | Brake |
+| Circle | Fire | — |
+| Cross | — | Accelerate |
+| Square | — | Brake, then reverse while held |
 | Start | Restart after the defeat screen | Restart after the defeat screen |
 
 Driving over hostile gang members at speed takes them out. NPCs can shoot you in a vehicle too.

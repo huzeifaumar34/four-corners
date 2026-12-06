@@ -98,6 +98,15 @@ static void test_vehicle_system(void)
     run_frames(&game, input, 30);
     assert(game.vehicles[0].speed < 0.0f);
 
+    /* Holding brake (Square): stops first, then keeps going in reverse. */
+    game.vehicles[0].speed = 60.0f;
+    memset(&input, 0, sizeof(input));
+    input.brake = 1;
+    run_frames(&game, input, 10);
+    assert(game.vehicles[0].speed < 60.0f);
+    run_frames(&game, input, 60);
+    assert(game.vehicles[0].speed < -20.0f);
+
     memset(&input, 0, sizeof(input));
     input.interact = 1;
     fc_game_update(&game, &input, FC_FIXED_DT);

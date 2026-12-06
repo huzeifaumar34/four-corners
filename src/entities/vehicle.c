@@ -47,7 +47,12 @@ void fc_vehicle_update(FcGame *game, const FcInput *input, float dt)
 
     car->speed += throttle * FC_VEHICLE_ACCELERATION * dt;
     if (input->brake) {
-        car->speed = approach_zero(car->speed, 420.0f * dt);
+        if (car->speed > 4.0f) {
+            car->speed = approach_zero(car->speed, 420.0f * dt);
+        } else {
+            /* Brake held at a standstill: reverse. */
+            car->speed -= FC_VEHICLE_ACCELERATION * 0.7f * dt;
+        }
     } else if (fabs(throttle) < 0.05f) {
         car->speed = approach_zero(car->speed, 24.0f * dt);
     }
