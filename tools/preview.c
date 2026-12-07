@@ -192,6 +192,31 @@ int main(int argc, char **argv)
     render(&game, path, &count);
     printf("%s: %d vertices\n", path, count);
 
+    /* 5: paused with a fresh corpse and a fleeing civilian */
+    fc_game_init(&game);
+    game.player.x = 72.0f * FC_TILE_SIZE - 90.0f;
+    game.player.y = 70.0f * FC_TILE_SIZE;
+    game.camera.x = game.player.x;
+    game.camera.y = game.player.y;
+    game.weapon = 1;
+    game.npcs[0].x = game.player.x + 80.0f;
+    game.npcs[0].y = game.player.y - 10.0f;
+    fc_combat_kill_npc(&game, &game.npcs[0]);
+    game.npcs[7].x = game.player.x - 70.0f;
+    game.npcs[7].y = game.player.y + 30.0f;
+    game.shot_x = game.player.x;
+    game.shot_y = game.player.y;
+    game.shot_time = 0.1f;
+    memset(&input, 0, sizeof(input));
+    step(&game, input, 6);
+    snprintf(path, sizeof(path), "%s_5.ppm", prefix);
+    render(&game, path, &count);
+    printf("%s: %d vertices\n", path, count);
+    game.paused = 1;
+    snprintf(path, sizeof(path), "%s_6.ppm", prefix);
+    render(&game, path, &count);
+    game.paused = 0;
+
     /* 4: game over */
     game.player.health = 0;
     step(&game, input, 2);

@@ -18,6 +18,9 @@ extern "C" {
 #define FC_FIXED_DT (1.0f / 60.0f)
 #define FC_PLAYER_MAX_HEALTH 100
 #define FC_NPC_MAX_HEALTH 3
+#define FC_MAX_CORPSES 16
+#define FC_WEAPON_COUNT 3
+#define FC_CORPSE_LIFE 14.0f
 
 typedef enum FcTileType {
     FC_TILE_GRASS = 0, FC_TILE_ROAD, FC_TILE_SIDEWALK,
@@ -25,7 +28,7 @@ typedef enum FcTileType {
 } FcTileType;
 
 typedef enum FcNpcState {
-    FC_NPC_INACTIVE = 0, FC_NPC_PATROL, FC_NPC_CHASE
+    FC_NPC_INACTIVE = 0, FC_NPC_PATROL, FC_NPC_CHASE, FC_NPC_FLEE
 } FcNpcState;
 
 typedef enum FcFaction {
@@ -38,6 +41,8 @@ typedef struct FcInput {
     int fire;
     int interact;
     int brake;
+    int pause;          /* edge: toggle pause */
+    int switch_weapon;  /* edge: -1 previous, +1 next */
 } FcInput;
 
 typedef struct FcPlayer {
@@ -53,7 +58,7 @@ typedef struct FcVehicle {
 typedef struct FcNpc {
     float x, y, vx, vy, facing;
     float attack_timer, patrol_timer, hit_timer;
-    float detour_timer, detour_angle;
+    float detour_timer, detour_angle, flee_timer;
     int health, faction, state, hostile, active;
     int variant;
 } FcNpc;
@@ -65,13 +70,21 @@ typedef struct FcProjectile {
 
 typedef struct FcCamera { float x, y; } FcCamera;
 
+typedef struct FcCorpse {
+    float x, y, facing, age;
+    int faction, variant, active;
+} FcCorpse;
+
 typedef struct FcGame {
     unsigned char tiles[FC_WORLD_HEIGHT][FC_WORLD_WIDTH];
     FcPlayer player;
     FcVehicle vehicles[FC_MAX_VEHICLES];
     FcNpc npcs[FC_MAX_NPCS];
     FcProjectile projectiles[FC_MAX_PROJECTILES];
+    FcCorpse corpses[FC_MAX_CORPSES];
     FcCamera camera;
+    float shot_x, shot_y, shot_time;
+    int weapon, paused, corpse_next;
     float fire_cooldown, player_damage_cooldown, elapsed_time;
     int active_vehicle, defeated_npcs, tick_count;
 } FcGame;
@@ -90,6 +103,8 @@ void fc_vehicle_update(FcGame *game, const FcInput *input, float dt);
 void fc_npc_update(FcGame *game, float dt);
 void fc_combat_update(FcGame *game, float dt);
 void fc_combat_try_fire(FcGame *game);
+void fc_combat_kill_npc(FcGame *game, FcNpc *npc);
+const char *fc_weapon_name(int weapon);
 void fc_projectile_spawn(FcGame *game, int owner, float x, float y,
                          float vx, float vy, float lifetime);
 void fc_camera_update(FcGame *game, float dt);

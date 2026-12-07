@@ -68,6 +68,7 @@ void fc_game_init(FcGame *game)
 
     memset(game, 0, sizeof(*game));
     game->active_vehicle = -1;
+    game->shot_time = 999.0f;
     fc_world_init(game);
 
     game->player.x = base_x;
@@ -100,11 +101,20 @@ void fc_game_update(FcGame *game, const FcInput *input, float dt)
 
     if (dt > 0.1f) dt = 0.1f;
 
+    if (input->pause && game->player.health > 0) game->paused = !game->paused;
+    if (game->paused && game->player.health > 0) return;
+
     game->elapsed_time += dt;
     ++game->tick_count;
 
     /* Defeated: the world freezes until the platform layer restarts it. */
     if (game->player.health <= 0) return;
+
+    if (input->switch_weapon != 0 && game->active_vehicle < 0) {
+        game->weapon = (game->weapon + (input->switch_weapon > 0 ? 1 : -1) +
+                        FC_WEAPON_COUNT) % FC_WEAPON_COUNT;
+        game->fire_cooldown = 0.0f;
+    }
 
     if (input->interact) {
         if (game->active_vehicle >= 0) {

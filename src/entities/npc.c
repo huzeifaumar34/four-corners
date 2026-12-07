@@ -89,6 +89,33 @@ void fc_npc_update(FcGame *game, float dt)
         if (npc->hit_timer > 0.0f) npc->hit_timer -= dt;
 
         if (!npc->hostile) {
+            /* gunfire nearby makes civilians run away from the shooter */
+            const float sdx = npc->x - game->shot_x;
+            const float sdy = npc->y - game->shot_y;
+            const float sd2 = sdx * sdx + sdy * sdy;
+
+            if (game->shot_time < 0.3f && sd2 < 300.0f * 300.0f) {
+                npc->flee_timer = 4.0f;
+            }
+            if (npc->flee_timer > 0.0f) {
+                float fx = sdx;
+                float fy = sdy;
+                npc->flee_timer -= dt;
+                npc->state = FC_NPC_FLEE;
+                if (sd2 < 1.0f) { fx = 1.0f; fy = 0.0f; }
+                if (npc->detour_timer > 0.0f) {
+                    npc->detour_timer -= dt;
+                    fx = cosf(npc->detour_angle);
+                    fy = sinf(npc->detour_angle);
+                }
+                if (move_npc(game, npc, fx, fy, FC_NPC_CHASE_SPEED * 1.5f, dt)) {
+                    npc->detour_angle = atan2f(fy, fx) +
+                        ((npc->variant & 1) ? 1.5708f : -1.5708f);
+                    npc->detour_timer = 0.5f;
+                }
+                continue;
+            }
+            npc->state = FC_NPC_PATROL;
             if (npc->patrol_timer <= 0.0f) {
                 npc->facing += 1.57079632679f;
                 npc->patrol_timer = 2.0f;

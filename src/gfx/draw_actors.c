@@ -311,6 +311,44 @@ static void draw_person(FcDrawList *l, const FcView *view, const FcGame *game,
     }
 }
 
+/* A defeated gang member lying on the ground, fading out at the end. */
+void fc_draw_corpse(FcDrawList *list, const FcView *view, const FcGame *game,
+                    int index)
+{
+    const FcCorpse *c = &game->corpses[index];
+    const PersonLook look = make_look(c->faction, c->variant, 0);
+    const float left = FC_CORPSE_LIFE - c->age;
+    const float k = left < 3.0f ? left / 3.0f : 1.0f;
+    const float dwx = cosf(c->facing);
+    const float dwy = sinf(c->facing);
+    float sx;
+    float sy;
+    float hx;
+    float hy;
+    float lx;
+    float ly;
+
+    if (k <= 0.0f) return;
+    fc_draw_set_alpha(list, (unsigned int)(255.0f * k));
+    fc_view_project(view, c->x, c->y, &sx, &sy);
+    /* body axis on screen, lying along the facing direction */
+    hx = (dwx - dwy) * FC_ISO_X * 9.0f;
+    hy = (dwx + dwy) * FC_ISO_Y * 9.0f;
+    lx = -hx;
+    ly = -hy;
+    fc_draw_ellipse(list, sx, sy + 1.0f, 14.0f, 6.0f, FC_RGBA(0, 0, 0, 90), 12);
+    fc_draw_line(list, sx + lx * 1.1f, sy + ly * 1.1f, sx, sy, 3.0f, look.pants);
+    fc_draw_line(list, sx, sy, sx + hx * 0.6f, sy + hy * 0.6f, 5.0f,
+                 look.jacket);
+    fc_draw_line(list, sx + hx * 0.1f, sy + hy * 0.1f - 1.0f, sx + hx * 0.5f + 2.0f,
+                 sy + hy * 0.5f + 3.0f, 2.0f, look.skin);
+    fc_draw_ellipse(list, sx + hx * 0.95f, sy + hy * 0.95f - 1.0f, 3.4f, 3.0f,
+                    look.skin, 8);
+    fc_draw_ellipse(list, sx + hx * 1.0f, sy + hy * 1.0f - 2.2f, 3.4f, 2.0f,
+                    look.hair, 8);
+    fc_draw_set_alpha(list, 255u);
+}
+
 void fc_draw_person_npc(FcDrawList *list, const FcView *view,
                         const FcGame *game, int index)
 {
@@ -322,6 +360,17 @@ void fc_draw_person_npc(FcDrawList *list, const FcView *view,
                 npc->hostile && npc->state == FC_NPC_CHASE, 0,
                 (float)(index * 2) + 0.7f,
                 (float)npc->health / (float)FC_NPC_MAX_HEALTH);
+
+    if (npc->state == FC_NPC_FLEE) {
+        float sx;
+        float sy;
+        const float bob = sinf(game->elapsed_time * 14.0f) * 1.5f;
+        fc_view_project_h(view, npc->x, npc->y, 40.0f, &sx, &sy);
+        fc_draw_rect(list, sx - 1.5f, sy - 9.0f + bob, 3.0f, 6.0f,
+                     FC_RGB(255, 214, 64));
+        fc_draw_rect(list, sx - 1.5f, sy - 1.5f + bob, 3.0f, 2.5f,
+                     FC_RGB(255, 214, 64));
+    }
 }
 
 void fc_draw_person_player(FcDrawList *list, const FcView *view,

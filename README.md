@@ -23,7 +23,10 @@ M4 and later are intentionally not part of this implementation: mission scriptin
 | Circle | Fire | — |
 | Cross | — | Accelerate |
 | Square | — | Brake, then reverse while held |
-| Start | Restart after the defeat screen | Restart after the defeat screen |
+| L / R | Previous / next weapon (pistol, SMG, shotgun) | — |
+| Start | Pause / resume (restart after the defeat screen) | Pause / resume |
+
+Defeated gang members fall and fade away; civilians run from gunfire (yellow `!`). A minimap in the top-right shows the whole district. Buildings turn translucent only when they really cover the player.
 
 Driving over hostile gang members at speed takes them out. NPCs can shoot you in a vehicle too.
 
@@ -53,7 +56,7 @@ make host-test
 Expected output:
 
 ```text
-Four Corners host tests: 10/10 passed
+Four Corners host tests: 11/11 passed
 ```
 
 The host target deliberately excludes the PSP entry point and the GU submission file (`render_psp.c`). The frame geometry itself (`src/gfx/draw_*.c`) is portable C and is covered by the tests, including a vertex-budget sweep over the whole map.

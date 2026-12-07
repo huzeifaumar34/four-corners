@@ -63,6 +63,8 @@ void fc_draw_ground_quad(FcDrawList *list, const FcView *view,
 
 /* Scene (draw_world.c), actors (draw_actors.c), HUD (draw_hud.c) */
 void fc_draw_scene(FcDrawList *list, const FcGame *game, const FcView *view);
+void fc_draw_corpse(FcDrawList *list, const FcView *view, const FcGame *game,
+                    int index);
 void fc_draw_person_npc(FcDrawList *list, const FcView *view,
                         const FcGame *game, int index);
 void fc_draw_person_player(FcDrawList *list, const FcView *view,

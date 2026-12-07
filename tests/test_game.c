@@ -260,6 +260,65 @@ static void test_game_over_freezes_world(void)
     assert(game.elapsed_time > time_before); /* HUD blink keeps running */
 }
 
+static void test_pause_weapons_corpses_flee(void)
+{
+    FcGame game;
+    FcInput input;
+    float x;
+    int i;
+
+    /* pause freezes the world and toggles back */
+    fc_game_init(&game);
+    memset(&input, 0, sizeof(input));
+    input.pause = 1;
+    fc_game_update(&game, &input, FC_FIXED_DT);
+    assert(game.paused);
+    input.pause = 0;
+    input.move_x = 1.0f;
+    x = game.player.x;
+    run_frames(&game, input, 20);
+    assert(game.player.x == x);
+    input.pause = 1;
+    fc_game_update(&game, &input, FC_FIXED_DT);
+    assert(!game.paused);
+
+    /* weapon switching cycles and shotgun fires several pellets */
+    memset(&input, 0, sizeof(input));
+    input.switch_weapon = 1;
+    fc_game_update(&game, &input, FC_FIXED_DT);
+    input.switch_weapon = 1;
+    fc_game_update(&game, &input, FC_FIXED_DT);
+    assert(game.weapon == 2);
+    input.switch_weapon = 0;
+    input.fire = 1;
+    fc_game_update(&game, &input, FC_FIXED_DT);
+    {
+        int pellets = 0;
+        for (i = 0; i < FC_MAX_PROJECTILES; ++i) pellets += game.projectiles[i].active;
+        assert(pellets >= 5);
+    }
+
+    /* kills leave a corpse that eventually disappears */
+    fc_game_init(&game);
+    game.npcs[0].attack_timer = 10.0f;
+    fc_combat_kill_npc(&game, &game.npcs[0]);
+    assert(game.corpses[0].active && game.defeated_npcs == 1);
+    memset(&input, 0, sizeof(input));
+    run_frames(&game, input, (int)(FC_CORPSE_LIFE * 60.0f) + 30);
+    assert(!game.corpses[0].active);
+
+    /* civilians flee from gunfire */
+    fc_game_init(&game);
+    game.npcs[7].x = game.player.x + 60.0f;
+    game.npcs[7].y = game.player.y;
+    x = game.npcs[7].x;
+    memset(&input, 0, sizeof(input));
+    input.fire = 1;
+    run_frames(&game, input, 30);
+    assert(game.npcs[7].state == FC_NPC_FLEE);
+    assert(game.npcs[7].x > x);
+}
+
 static FcVertex g_vertices[FC_DRAW_MAX_VERTICES];
 
 static void check_draw_list(const FcDrawList *list, int min_vertices)
@@ -307,6 +366,14 @@ static void test_draw_list_budget(void)
            FC_DRAW_MAX_VERTICES);
     assert(max_count < (FC_DRAW_MAX_VERTICES * 3) / 4);
 
+    fc_game_init(&game);
+    game.paused = 1;
+    game.corpses[0].active = 1;
+    game.corpses[0].x = game.player.x + 40.0f;
+    game.corpses[0].y = game.player.y;
+    fc_draw_build(&game, &list);
+    check_draw_list(&list, 3000);
+
     /* Game over screen and driving HUD also build cleanly. */
     fc_game_init(&game);
     game.player.health = 0;
@@ -329,8 +396,9 @@ int main(void)
     test_spawns_are_free();
     test_hostile_npcs_hit_player_in_vehicle();
     test_roadkill();
+    test_pause_weapons_corpses_flee();
     test_game_over_freezes_world();
     test_draw_list_budget();
-    puts("Four Corners host tests: 10/10 passed");
+    puts("Four Corners host tests: 11/11 passed");
     return 0;
 }

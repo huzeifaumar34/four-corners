@@ -28,6 +28,12 @@ LDFLAGS =
 
 EXTRA_TARGETS = EBOOT.PBP
 PSP_EBOOT_TITLE = Four Corners: Street Kings
+ifneq ($(wildcard assets/ICON0.PNG),)
+PSP_EBOOT_ICON = assets/ICON0.PNG
+endif
+ifneq ($(wildcard assets/PIC1.PNG),)
+PSP_EBOOT_PIC1 = assets/PIC1.PNG
+endif
 
 PSPSDK ?= $(shell psp-config --pspsdk-path 2>/dev/null)
 

@@ -89,9 +89,7 @@ void fc_vehicle_update(FcGame *game, const FcInput *input, float dt)
 
             if (!npc->active || !npc->hostile || npc->health <= 0) continue;
             if (dx * dx + dy * dy <= 24.0f * 24.0f) {
-                npc->health = 0;
-                npc->active = 0;
-                ++game->defeated_npcs;
+                fc_combat_kill_npc(game, npc);
                 car->speed *= 0.9f;
             }
         }

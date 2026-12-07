@@ -451,26 +451,57 @@ static int lot_visible(const FcView *view, int lotx, int loty)
     return 1;
 }
 
-/* A tall building standing between the camera and the player is drawn
- * translucent so the player never disappears behind it. */
+/* Visual height of a lot (walls plus roof). Mirrors draw_lot. */
+static float lot_height(int lotx, int loty)
+{
+    const unsigned int hash = fc_hash2(lotx, loty);
+    const int house = ((hash >> 4) % 100u) < 45u;
+    const int floors = house ? 1 + (int)((hash >> 16) % 2u)
+                             : 3 + (int)((hash >> 16) % 3u);
+    return (float)floors * FC_FLOOR_PX + (house ? 20.0f : 8.0f);
+}
+
+/* Is the screen point (sx,sy) covered by the lot's silhouette? The silhouette
+ * is the lot footprint swept upwards to the lot height. */
+static int silhouette_covers(const FcView *view, int lotx, int loty,
+                             float height, float sx, float sy)
+{
+    const float x0 = (float)(lotx * FC_TILE_SIZE) + 3.0f;
+    const float y0 = (float)(loty * FC_TILE_SIZE) + 3.0f;
+    const float x1 = (float)((lotx + 4) * FC_TILE_SIZE) - 3.0f;
+    const float y1 = (float)((loty + 4) * FC_TILE_SIZE) - 3.0f;
+    const float u = (sx - 240.0f) / FC_ISO_X;
+    float h;
+
+    for (h = 0.0f; h <= height + 4.0f; h += 6.0f) {
+        const float v = (sy + (h > height ? height : h) - 136.0f) / FC_ISO_Y;
+        const float wx = view->cx + (u + v) * 0.5f;
+        const float wy = view->cy + (v - u) * 0.5f;
+        if (wx >= x0 && wx <= x1 && wy >= y0 && wy <= y1) return 1;
+    }
+    return 0;
+}
+
+/* A building standing between the camera and the player is drawn translucent
+ * only when its silhouette really covers the player's sprite. */
 static int lot_hides_player(const FcView *view, const FcGame *game, int lotx,
                             int loty)
 {
     const float lot_depth = (float)((lotx + 2) * FC_TILE_SIZE) +
                             (float)((loty + 2) * FC_TILE_SIZE);
-    float lsx;
-    float lsy;
-    float psx;
-    float psy;
+    const float height = lot_height(lotx, loty);
+    static const float kBody[3] = { 2.0f, 14.0f, 28.0f };
+    int i;
 
     if (game->player.x + game->player.y >= lot_depth) return 0;
-
-    fc_view_project(view, (float)((lotx + 2) * FC_TILE_SIZE),
-                    (float)((loty + 2) * FC_TILE_SIZE), &lsx, &lsy);
-    fc_view_project_h(view, game->player.x, game->player.y, 14.0f, &psx, &psy);
-
-    return psx > lsx - 92.0f && psx < lsx + 92.0f &&
-           psy > lsy - 45.0f - 150.0f && psy < lsy + 45.0f;
+    for (i = 0; i < 3; ++i) {
+        float psx;
+        float psy;
+        fc_view_project_h(view, game->player.x, game->player.y, kBody[i], &psx,
+                          &psy);
+        if (silhouette_covers(view, lotx, loty, height, psx, psy)) return 1;
+    }
+    return 0;
 }
 
 void fc_draw_scene(FcDrawList *list, const FcGame *game, const FcView *view)
@@ -524,6 +555,11 @@ void fc_draw_scene(FcDrawList *list, const FcGame *game, const FcView *view)
                 }
             }
         }
+    }
+
+    /* defeated gang members lie on the ground, under everything else */
+    for (i = 0; i < FC_MAX_CORPSES; ++i) {
+        if (game->corpses[i].active) fc_draw_corpse(list, view, game, i);
     }
 
     /* building lots */

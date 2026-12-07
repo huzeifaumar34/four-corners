@@ -66,6 +66,9 @@ static FcInput read_input(unsigned int *previous_buttons, int in_vehicle)
     if (pad.Buttons & PSP_CTRL_UP) input.move_y = 1.0f;
     if (pad.Buttons & PSP_CTRL_DOWN) input.move_y = -1.0f;
     input.interact = (pressed & PSP_CTRL_TRIANGLE) != 0;
+    input.pause = (pressed & PSP_CTRL_START) != 0;
+    if (pressed & PSP_CTRL_LTRIGGER) input.switch_weapon = -1;
+    if (pressed & PSP_CTRL_RTRIGGER) input.switch_weapon = 1;
     if (in_vehicle) {
         input.move_y = (pad.Buttons & PSP_CTRL_CROSS) ? 1.0f : 0.0f;
         input.brake = (pad.Buttons & PSP_CTRL_SQUARE) != 0;
@@ -114,6 +117,8 @@ int main(void)
         while (accumulator >= FC_FIXED_DT && updates < 8) {
             fc_game_update(&game, &input, FC_FIXED_DT);
             input.interact = 0;
+            input.pause = 0;
+            input.switch_weapon = 0;
             accumulator -= FC_FIXED_DT;
             ++updates;
         }
